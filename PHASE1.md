@@ -1,0 +1,2 @@
+# Phase 1
+Removed fundamental and ML agents, their providers/model code, configuration flags, dashboard panels and obsolete tests. Three specialists remain. Synthesis, reliability and live progress are not implemented in this phase. Original historical documentation is retained and may describe removed features; use this note as the current scope. Python syntax checked; runtime tests and frontend build must be run locally.

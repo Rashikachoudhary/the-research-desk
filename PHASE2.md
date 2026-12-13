@@ -1,0 +1,4 @@
+Phase 2: three specialists plus synthesis; reliability is a separate service.
+Demo mode intentionally returns no real-world reliability score. Mock synthesis is deterministic; configured live LLM uses existing provider abstraction with fallback.
+Reliability: 30% completeness, 25% freshness, 25% source provenance, 10% execution, 10% validity. Equal weight per specialist within each dimension. Missing agents contribute zero. Market freshness uses last bar (5 days), news publication (7 days), macro observation year (2 years); older observations receive partial credit. Source weights are heuristic (Yahoo 80, news 70 scaled by link metadata validity, World Bank 100), not independently verified accuracy. No prediction confidence implied.
+Live progress streaming is not included yet. Earlier documentation may describe removed features.
