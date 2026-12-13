@@ -30,7 +30,11 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "https://the-research-desk-sand.vercel.app",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -62,6 +66,7 @@ def run_research(payload: ResearchRequest) -> ResearchResponse:
 
 def _research(payload, on_progress=None):
     norm_ticker = normalize_ticker(payload.ticker, payload.exchange)
+
     final_state = run_research_workflow(
         ticker=payload.ticker,
         exchange=payload.exchange,
@@ -71,14 +76,26 @@ def _research(payload, on_progress=None):
     )
 
     agents: list[AgentExecutionSummary] = []
+
     for f in final_state.get("findings", []):
         key_findings = f.get("key_findings") or []
-        summary_text = " ".join(key_findings[:2]) if key_findings else f.get("confidence_explanation", "")
+
+        summary_text = (
+            " ".join(key_findings[:2])
+            if key_findings
+            else f.get("confidence_explanation", "")
+        )
+
         agents.append(
             AgentExecutionSummary(
                 agent_name=f["agent_name"],
                 status=AgentStatus(f["status"]),
-                data_freshness=DataFreshness(f.get("data_freshness", DataFreshness.UNAVAILABLE.value)),
+                data_freshness=DataFreshness(
+                    f.get(
+                        "data_freshness",
+                        DataFreshness.UNAVAILABLE.value
+                    )
+                ),
                 retrieved_at=f.get("retrieved_at"),
                 summary=summary_text,
                 error=f.get("error"),
@@ -102,8 +119,14 @@ def _research(payload, on_progress=None):
         memo=final_state.get("memo"),
         reliability=final_state.get("reliability"),
         memo_summary=final_state.get("memo_summary", ""),
-        instrument_status=final_state.get("instrument_status", "UNVERIFIED"),
-        instrument_message=final_state.get("instrument_message", ""),
+        instrument_status=final_state.get(
+            "instrument_status",
+            "UNVERIFIED"
+        ),
+        instrument_message=final_state.get(
+            "instrument_message",
+            ""
+        ),
     )
 
 
@@ -112,30 +135,59 @@ def stream_research(payload: ResearchRequest):
     events = Queue()
 
     def emit(name, status):
-        events.put({"type": "progress", "agent": name, "status": status})
+        events.put({
+            "type": "progress",
+            "agent": name,
+            "status": status
+        })
 
     def worker():
         try:
             result = _research(payload, on_progress=emit)
-            events.put({"type": "result", "report": result.model_dump(mode="json")})
+
+            events.put({
+                "type": "result",
+                "report": result.model_dump(mode="json")
+            })
+
         except Exception:
-            events.put({"type": "error", "message": "Research workflow failed. Check backend logs."})
+            events.put({
+                "type": "error",
+                "message": "Research workflow failed. Check backend logs."
+            })
+
             import logging
-            logging.getLogger(__name__).exception("Research workflow failed")
+
+            logging.getLogger(__name__).exception(
+                "Research workflow failed"
+            )
+
         finally:
             events.put(None)
 
     def generate():
         yield ": connected\n\n"
+
         Thread(target=worker, daemon=True).start()
+
         while True:
             try:
                 event = events.get(timeout=10)
+
             except Empty:
                 yield ": heartbeat\n\n"
                 continue
+
             if event is None:
                 break
+
             yield "data: " + json.dumps(event) + "\n\n"
 
-    return StreamingResponse(generate(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no"
+        }
+    )
