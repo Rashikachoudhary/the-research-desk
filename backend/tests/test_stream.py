@@ -11,7 +11,7 @@ def test_stream(monkeypatch):
     assert response.status_code == 200
     events = [json.loads(line[6:]) for line in response.text.splitlines() if line.startswith('data: ')]
     assert events[-1]['type'] == 'result'
-    assert len(events[-1]['report']['agents']) == 4
+    assert len(events[-1]['report']['agents']) == 5
     for agent in events[-1]['report']['agents']:
         assert any(e.get('agent') == agent['agent_name'] and e.get('status') == agent['status'] for e in events)
     assert any(e.get('status') == 'running' for e in events)

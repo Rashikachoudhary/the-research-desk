@@ -6,7 +6,7 @@ from app.schemas import Exchange, AnalysisPeriod
 
 def test_demo_has_memo_but_no_live_score():
     state = run_research_workflow('AAPL', Exchange.NASDAQ, AnalysisPeriod.THREE_MONTHS, Settings(demo_mode=True, llm_provider='mock'))
-    assert len(state['findings']) == 4
+    assert len(state['findings']) == 5
     assert state['memo']['executive_summary']
     assert state['reliability'] is None
 

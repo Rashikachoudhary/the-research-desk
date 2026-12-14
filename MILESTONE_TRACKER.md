@@ -1,50 +1,11 @@
-# Milestone Tracker
+# MILESTONE_TRACKER.md — The Research Desk
 
-## Project: The Research Desk
-
-AI-Powered Multi-Agent Equity Research Assistant
-
-## Milestone 1 — Project Planning and Architecture
-
-**Status: Completed**
-
-- Defined the problem statement and project objectives.
-- Identified functional and non-functional requirements.
-- Designed the four-agent research architecture.
-- Selected the technology stack.
-- Identified external financial data providers.
-- Designed the research workflow and application structure.
-
-## Milestone 2 — Application Foundation
-
-**Status: Completed**
-
-- Established the FastAPI backend.
-- Developed the React and Vite frontend.
-- Implemented environment-based configuration.
-- Established frontend-backend communication.
-- Implemented API health monitoring.
-- Developed the interactive research dashboard.
-
-## Milestone 3 — Data Provider Integration
-
-**Status: Completed**
-
-- Integrated Yahoo Finance for historical market data.
-- Integrated GDELT and RSS for financial news retrieval.
-- Integrated World Bank for macroeconomic indicators.
-- Implemented stock instrument validation.
-- Implemented demo and live data modes.
-- Implemented external data availability handling.
-
-## Milestone 4 — Specialist Agent Development
-
-**Status: Completed**
-
-### Market Intelligence Agent
-
-- Historical stock price analysis.
-- Trading volume analysis.
-- Daily and cumulative return calculation.
-- SMA, RSI, and MACD calculation.
-- Market trend
+| Milestone | Description | Status | Verification |
+| :--- | :--- | :--- | :--- |
+| **Milestone 0** | Workspace inspection, Git init, core documentation, config templates | Completed | Directory inspection, docs created |
+| **Milestone 1** | Python 3.12 + Node.js setup, FastAPI skeleton, React+Vite shell, shared schemas | Completed | `pytest` (4/4 passed) + Vite build (`dist/` built) |
+| **Milestone 2A** | Market Data Provider (`yfinance` + deterministic demo fixtures + technical indicators) | Completed | `pytest` (9/9 passed) |
+| **Milestone 2B–2E** | News (GDELT/RSS), Fundamentals (yfinance), Macro (World Bank) + 4-provider integration | Completed | `pytest` (19/19 passed) |
+| **Milestone 3** | LangGraph multi-agent orchestration, 4 specialist agents, LLM abstraction | Completed | `pytest` (25/25 passed) |
+| **Milestone 4** | Classical ML prediction engine (`backend/app/ml/`), chronological purged splits, joblib persistence, 5th LangGraph agent (`UNAVAILABLE` vs `FAILED`) | Completed | `pytest` (34/34 passed) |
+| **Future** | Reliability scoring, SQLite persistence, Synthesis Agent, extended dashboard | Not Implemented | — |

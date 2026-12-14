@@ -120,6 +120,26 @@ class ResearchMemo(BaseModel):
     mode: str = ""
 
 
+class CompanyProfile(BaseModel):
+    ticker: str
+    status: Literal["complete", "partial", "unavailable", "failed", "skipped"] = "unavailable"
+    sector: Optional[str] = None
+    industry: Optional[str] = None
+    business_description: Optional[str] = None
+    source: Optional[str] = None
+    retrieved_at: Optional[datetime] = None
+    issues: list[str] = Field(default_factory=list)
+
+    @field_validator("sector", "industry", "business_description", mode="before")
+    @classmethod
+    def normalize_profile_text(cls, value):
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise ValueError("Profile fields must be text or null")
+        return " ".join(value.split()) or None
+
+
 class ResearchResponse(BaseModel):
     """Top-level response for a stock research run."""
 
@@ -142,3 +162,5 @@ class ResearchResponse(BaseModel):
     memo_summary: str = ""
     instrument_status: str = "UNVERIFIED"
     instrument_message: str = ""
+
+    company_profile: Optional[CompanyProfile] = None

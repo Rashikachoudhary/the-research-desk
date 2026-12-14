@@ -13,6 +13,7 @@ import "./styles/index.css";
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000";
 
 const AGENT_META = {
+  profile: { title: "Company Profile", icon: Activity, description: "Provider-reported business context" },
   market: { title: "Market Intelligence", icon: Activity, description: "Price action and technical indicators" },
   news: { title: "News & Sentiment", icon: Newspaper, description: "News coverage and sentiment analysis" },
   synthesis: { title: "Synthesis Agent", icon: BrainCircuit, description: "Combined research memo" },
@@ -27,6 +28,8 @@ const titleCase = (value = "") =>
 
 function getAgentKey(name = "") {
   const n = name.toLowerCase();
+  if (n.includes("company profile")) return "profile";
+  if (n.includes("synthesis")) return "synthesis";
   if (n.includes("market")) return "market";
   if (n.includes("news")) return "news";
   if (n.includes("macro")) return "macro";
@@ -191,7 +194,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [report, setReport] = useState(null);
   const [progress, setProgress] = useState({});
-  const workflowNames = ["Market Data Agent", "News & Sentiment Agent", "Macroeconomic Agent", "Synthesis Agent"];
+  const workflowNames = ["Market Data Agent", "News & Sentiment Agent", "Macroeconomic Agent", ...(health?.feature_flags?.ENABLE_COMPANY_PROFILE_AGENT !== undefined || progress["Company Profile Agent"] ? ["Company Profile Agent"] : []), "Synthesis Agent"];
   const finished = workflowNames.filter(name => ["completed", "failed", "skipped", "unavailable"].includes(progress[name])).length;
 
   useEffect(() => {
@@ -303,7 +306,7 @@ export default function App() {
         <div>
           <span className="eyebrow">RESEARCH WORKSPACE / EQUITY INTELLIGENCE</span>
           <h2>Understand the signal.<br /><span>Examine the evidence.</span></h2>
-          <p>Coordinate three specialist agents to build a structured, evidence-backed view of a listed company.</p>
+          <p>Coordinate specialist agents to build a structured, evidence-backed view of a listed company.</p>
         </div>
         <div className="hero-note">
           <ShieldCheck size={20} />
@@ -354,8 +357,8 @@ export default function App() {
         <div className="loading-panel">
           <div className="loading-spinner" />
           <h3>Research workflow in progress</h3>
-          <p>{finished}/4 agents finished · {finished * 25}%</p>
-          <progress className="workflow-progress" max="4" value={finished} />
+          <p>{finished}/{workflowNames.length} agents finished · {Math.round(finished * 100 / workflowNames.length)}%</p>
+          <progress className="workflow-progress" max={workflowNames.length} value={finished} />
           <div className="workflow-live-list">
             {workflowNames.map(name => (
               <div className="execution-row" key={name}>
@@ -436,6 +439,15 @@ export default function App() {
               <h3>Conclusion</h3><p>{report.memo.conclusion}</p>
             </div>}
           </section>
+          <section className="panel">
+            <SectionTitle icon={Activity} title="Company profile" subtitle="Provider-reported business context; not independently verified" />
+            <Status value={report.company_profile?.status || "unavailable"} />
+            <Metric label="Sector" value={report.company_profile?.sector || "Unavailable"} />
+            <Metric label="Industry" value={report.company_profile?.industry || "Unavailable"} />
+            <p>{report.company_profile?.business_description || "Business description unavailable."}</p>
+            {report.company_profile?.source && <p>Source: {report.company_profile.source} · Observation date unknown</p>}
+            {report.company_profile?.issues?.map((issue, i) => <p key={i}>{issue}</p>)}
+          </section>
           <MarketPanel agent={marketAgent} />
 
           <div>
@@ -500,7 +512,7 @@ export default function App() {
         <div className="welcome-panel">
           <div className="welcome-icon"><BrainCircuit size={28} /></div>
           <h2>Your research workspace is ready.</h2>
-          <p>Enter a ticker above to run the four-agent research workflow and generate a structured report.</p>
+          <p>Enter a ticker above to run the multi-agent research workflow and generate a structured report.</p>
           <div className="agent-preview">
             {Object.entries(AGENT_META).map(([key, item]) => {
               const Icon = item.icon;

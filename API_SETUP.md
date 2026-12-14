@@ -1,71 +1,32 @@
-# API and Data Provider Setup
+# API_SETUP.md — External Data & LLM Providers
 
-## External Services
+## Summary: Which Keys Do You Need Now?
+- **Immediate MVP / Demo Mode:** **Zero API keys required.** Set `DEMO_MODE=true` and `LLM_PROVIDER=mock`.
+- **Optional Live LLM:** Add `GEMINI_API_KEY` (free tier) or `OPENROUTER_API_KEY` when testing Milestone 6.
 
-| Service | Purpose |
-|---|---|
-| Yahoo Finance | Historical stock market data |
-| GDELT and RSS | Financial news retrieval |
-| World Bank | Macroeconomic indicators |
-| Google Gemini | AI-assisted analysis and synthesis |
+---
 
-## Gemini Configuration
+## Provider Reference
 
-1. Visit https://aistudio.google.com/apikey.
-2. Sign in using a Google account.
-3. Generate an API key.
-4. Open the root .env file.
-5. Set LLM_PROVIDER=gemini.
-6. Assign the generated key to GEMINI_API_KEY.
-7. Configure an available Gemini model using LLM_MODEL.
-8. Restart the backend.
+| Provider | Purpose | API Key Required? | Env Variable | Official Docs |
+| :--- | :--- | :--- | :--- | :--- |
+| **Mock LLM** | Offline deterministic LLM responses | No | `LLM_PROVIDER=mock` | Built-in |
+| **Google Gemini** | News sentiment & memo synthesis | Yes (Free tier available) | `GEMINI_API_KEY` | https://ai.google.dev/ |
+| **OpenRouter** | Alternative LLM gateway | Yes | `OPENROUTER_API_KEY` | https://openrouter.ai/docs |
+| **yfinance** | Historical prices & fundamentals | No | None | https://github.com/ranaroussi/yfinance |
+| **GDELT Doc API** | Global financial news search | No | None | https://blog.gdeltproject.org/gdelt-doc-2-0-api-debuts/ |
+| **RSS Feeds** | Financial news fallback | No | None | Public RSS endpoints |
+| **World Bank API** | Macroeconomic indicators (GDP, CPI) | No | None | https://datahelpdesk.worldbank.org/knowledgebase/topics/125589 |
 
-The locally tested model configuration is gemini-2.5-flash.
+---
 
-Model availability and usage quotas depend on the API provider.
+## Free-Tier Limitations & Expected Failure Modes
 
-## Environment Variables
-
-| Variable | Purpose |
-|---|---|
-| APP_ENV | Application environment |
-| DEMO_MODE | Enables or disables synthetic demo data |
-| LOG_LEVEL | Backend logging level |
-| LLM_PROVIDER | Selects the LLM provider |
-| GEMINI_API_KEY | Gemini authentication |
-| OPENROUTER_API_KEY | Optional OpenRouter authentication |
-| LLM_MODEL | Selected model identifier |
-| LLM_TIMEOUT_SECONDS | LLM request timeout |
-| LLM_MAX_RETRIES | Maximum retry configuration |
-| ENABLE_MACRO_AGENT | Enables macroeconomic analysis |
-| VITE_API_BASE_URL | Frontend backend URL |
-
-## Operating Modes
-
-Demo mode uses synthetic sample data for demonstration.
-
-Live mode retrieves external financial data.
-
-The mock LLM provider can be used independently of demo mode.
-
-## API Verification
-
-The backend health endpoint is available at:
-
-http://127.0.0.1:8000/health
-
-Interactive API documentation is available at:
-
-http://127.0.0.1:8000/docs
-
-## Failure Handling
-
-External services may return unavailable data, timeout errors, or rate-limit errors.
-
-The application reports data limitations and supports deterministic LLM fallback.
-
-## Security
-
-Never expose real API keys in frontend source code, public repositories, screenshots, or documentation.
-
-Store production API keys in the backend hosting platform's environment variables.
+1. **yfinance**: Unofficial Yahoo Finance wrapper. May return HTTP 429 (rate limit), delayed quotes, or missing fundamental statements for some NSE tickers.
+   - *Fallback:* Return explicit `unavailable` fields or fall back to labeled `sample` data only when `DEMO_MODE=true`.
+2. **GDELT / RSS**: Network timeouts or sparse results for niche tickers.
+   - *Fallback:* Deduplicate available articles; if zero articles return, mark news coverage low in Reliability Score.
+3. **World Bank API**: Annual/quarterly macro series have natural publication lag (not real-time).
+   - *Fallback:* Record exact indicator year/date and mark freshness accordingly.
+4. **Gemini / OpenRouter**: Free-tier RPM/TPM quota limits, network timeouts, or invalid JSON output.
+   - *Fallback:* Bounded retries -> deterministic rule-based fallback for News/Synthesis -> never crash the pipeline.

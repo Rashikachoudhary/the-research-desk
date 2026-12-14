@@ -1,101 +1,38 @@
-# System Architecture
+# ARCHITECTURE.md — The Research Desk
 
-## Architecture Overview
+## 1. System Architecture
 
-The Research Desk follows a modular client-server architecture with a multi-agent research backend.
+```mermaid
+flowchart TD
+    UI["React 18 + Vite Frontend"] -->|HTTP/JSON| API["FastAPI Backend (/health, /api/v1/research)"]
+    API --> Orch["LangGraph StateGraph (ResearchGraphState)"]
 
-The frontend handles user interaction and visualization. The backend manages instrument validation, data retrieval, agent orchestration, reliability calculation, and research synthesis.
+    Orch --> MarketAgent["Market Data Agent"]
+    Orch --> NewsAgent["News & Sentiment Agent"]
+    Orch --> FundAgent["Fundamental Research Agent"]
+    Orch --> MacroAgent["Macroeconomic Agent"]
+    Orch --> MLAgent["ML Prediction Agent"]
 
-## Architecture Layers
+    MarketAgent --> MarketProv["Market Provider (yfinance / demo)"]
+    FundAgent --> FundProv["Fundamentals Provider (yfinance / demo)"]
+    NewsAgent --> NewsProv["News Provider (GDELT / RSS / demo)"]
+    MacroAgent --> MacroProv["Macro Provider (World Bank / demo)"]
+    MLAgent --> MLPipe["ML Pipeline (scikit-learn / joblib)"]
 
-### Presentation Layer
+    NewsAgent --> LLM["LLMClient (Mock / Gemini / OpenRouter)"]
+```
 
-React and Vite provide the user interface, research form, live workflow visualization, technical charts, reliability breakdown, and structured research memo.
+## 2. Implemented Layers
+1. **Frontend (`frontend/`):** React 18 + Vite shell with ticker/exchange/period form, `/health` status badge, and agent execution summary cards.
+2. **Backend API (`backend/app/main.py`):** Exposes `GET /health` and `POST /api/v1/research`.
+3. **Data Providers (`backend/app/providers/`):** Independent modules for Market (`yfinance`), News (`GDELT` + `RSS`), Fundamentals (`yfinance`), and Macro (`World Bank API`), each with deterministic demo fixtures, timeouts, and explicit `DataFreshness` labels.
+4. **Specialist Agents (`backend/app/agents/`):** 5 agents producing `AgentFinding` outputs (`Market Data Agent`, `News & Sentiment Agent`, `Fundamental Research Agent`, `Macroeconomic Agent`, `ML Prediction Agent`).
+5. **LangGraph Orchestration (`backend/app/graph/workflow.py`):** `init_research` → parallel fan-out to all 5 specialist agents → `aggregate_results`. Supports feature flags (`ENABLE_FUNDAMENTAL_AGENT`, `ENABLE_MACRO_AGENT`, `ENABLE_ML_MODEL`) and isolates per-agent failures.
+6. **ML Pipeline (`backend/app/ml/`):** 5-trading-day forward-return 3-class classifier (`BULLISH` > +1%, `BEARISH` < -1%, `NEUTRAL` between -1% and +1%) with chronological purged splits and `joblib` persistence in `backend/models/`.
+7. **LLM Abstraction (`backend/app/services/llm.py`):** Supports `mock`, `gemini`, and `openrouter` with Pydantic validation, bounded retries, and automatic fallback to `mock` when API keys are absent.
 
-### API Layer
-
-FastAPI exposes backend functionality and manages request validation, research execution, response serialization, and event streaming.
-
-### Orchestration Layer
-
-LangGraph coordinates the execution of specialist agents and the Synthesis Agent.
-
-The three specialist agents operate independently. The Synthesis Agent consumes their results after the specialist research stage.
-
-### Agent Layer
-
-The application contains four agents:
-
-1. Market Intelligence Agent
-2. News and Sentiment Agent
-3. Macroeconomic Agent
-4. Synthesis Agent
-
-### Data Provider Layer
-
-External data retrieval is separated from agent logic through dedicated provider modules.
-
-The providers retrieve market data, financial news, instrument information, and macroeconomic indicators.
-
-### Service Layer
-
-The service layer contains LLM integration and deterministic reliability calculation.
-
-The Reliability Engine is a separate service and is not considered a fifth agent.
-
-## Workflow
-
-    User Input
-        |
-    React Frontend
-        |
-    FastAPI Backend
-        |
-    Instrument Validation
-        |
-    LangGraph Orchestration
-        |
-        +-- Market Intelligence Agent
-        +-- News and Sentiment Agent
-        +-- Macroeconomic Agent
-        |
-    Specialist Results
-        |
-        +-- Synthesis Agent
-        +-- Reliability Engine
-        |
-    Structured Research Response
-        |
-    Research Dashboard
-
-## Live Workflow Progress
-
-Server-Sent Events provide a unidirectional stream of execution updates from the backend to the frontend.
-
-Agent statuses include pending, running, completed, failed, skipped, and unavailable.
-
-The progress indicator is derived from actual execution events rather than artificial timers.
-
-Finished agents contribute to workflow progress, while successful completion is tracked separately.
-
-## LLM Integration
-
-Google Gemini can be used for AI-assisted interpretation and research synthesis.
-
-The application also supports deterministic mock processing and fallback behavior when an LLM request cannot be completed.
-
-## Reliability Architecture
-
-The Reliability Engine evaluates data completeness, freshness, source quality, agent execution, and consistency.
-
-The calculation is independent of the LLM-generated research conclusion.
-
-## Design Principles
-
-- Separation of concerns.
-- Modular agent implementation.
-- Independent data retrieval.
-- Evidence-oriented synthesis.
-- Transparent data-quality assessment.
-- Graceful failure handling.
-- Secure environment-based configuration.
+## 3. Unimplemented / Deferred Components
+- Deterministic Reliability Score calculation (`ReliabilityBreakdown` schema exists, but scoring logic is not wired).
+- SQLite database persistence / report retrieval endpoints.
+- Final Synthesis Agent memo generation.
+- PDF export, watchlists, peer comparison, and risk alerts.

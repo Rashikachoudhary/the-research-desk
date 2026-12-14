@@ -6,6 +6,7 @@ from typing import Any, Optional, TypedDict, Callable
 
 from langgraph.graph import END, START, StateGraph
 
+from app.agents.company_profile_agent import run_company_profile_agent, NAME
 from app.agents.macro_agent import run_macro_agent
 from app.agents.market_agent import run_market_agent
 from app.agents.news_agent import run_news_agent
@@ -30,6 +31,8 @@ class ResearchGraphState(TypedDict, total=False):
     demo_mode: bool
     enable_macro_agent: bool
 
+    profile_finding: dict[str, Any]
+    company_profile: dict[str, Any]
     market_finding: dict[str, Any]
     news_finding: dict[str, Any]
     macro_finding: dict[str, Any]
@@ -111,6 +114,11 @@ def _macro_node(state: ResearchGraphState) -> dict[str, Any]:
     return {"macro_finding": finding.model_dump()}
 
 
+def _profile_node(state):
+    finding, profile = run_company_profile_agent(state["normalized_ticker"], state["demo_mode"], state["settings"].enable_company_profile_agent)
+    return {"profile_finding": finding.model_dump(), "company_profile": profile.model_dump(mode="json")}
+
+
 def _aggregate_node(state: ResearchGraphState) -> dict[str, Any]:
     ordered = [
         state.get("market_finding"),
@@ -121,10 +129,12 @@ def _aggregate_node(state: ResearchGraphState) -> dict[str, Any]:
     completed = sum(1 for f in findings if f.get("status") == AgentStatus.COMPLETED.value)
     reliability = calculate_reliability(findings, state["demo_mode"])
     try:
-        synthesis, research_memo = run_synthesis_agent(findings, state["normalized_ticker"], state["demo_mode"], state["settings"])
+        synthesis, research_memo = run_synthesis_agent(findings, state["normalized_ticker"], state["demo_mode"], state["settings"], company_profile=state.get("company_profile"))
     except Exception:
         synthesis = AgentFinding(agent_name="Synthesis Agent", status=AgentStatus.FAILED, error="Synthesis failed.")
         research_memo = None
+    if state.get("profile_finding"):
+        findings.append(state["profile_finding"])
     findings.append(synthesis.model_dump())
     completed = sum(f["status"] == AgentStatus.COMPLETED.value for f in findings)
     status = "completed" if completed == len(findings) else ("partial" if completed else "failed")
@@ -169,6 +179,7 @@ def build_research_graph():
     graph.add_node("market_agent", _tracked(_market_node, "Market Data Agent", "market_finding"))
     graph.add_node("news_agent", _tracked(_news_node, "News & Sentiment Agent", "news_finding"))
     graph.add_node("macro_agent", _tracked(_macro_node, "Macroeconomic Agent", "macro_finding"))
+    graph.add_node("company_profile_agent", _tracked(_profile_node, NAME, "profile_finding"))
     graph.add_node("aggregate_results", _tracked(_aggregate_node, "Synthesis Agent", "findings"))
 
     graph.add_edge(START, "init_research")
@@ -177,8 +188,10 @@ def build_research_graph():
     graph.add_edge("init_research", "news_agent")
     graph.add_edge("init_research", "macro_agent")
 
+    graph.add_edge("init_research", "company_profile_agent")
+
     # Fan-in to aggregation
-    graph.add_edge(["market_agent", "news_agent", "macro_agent"], "aggregate_results")
+    graph.add_edge(["market_agent", "news_agent", "macro_agent", "company_profile_agent"], "aggregate_results")
     graph.add_edge("aggregate_results", END)
 
     return graph.compile()
@@ -223,6 +236,7 @@ def run_research_workflow(
                 "Market Data Agent",
                 "News & Sentiment Agent",
                 "Macroeconomic Agent",
+                NAME,
                 "Synthesis Agent",
             ]
         ]
@@ -238,6 +252,7 @@ def run_research_workflow(
             "period": period,
             "demo_mode": False,
             "findings": skipped_findings,
+            "company_profile": {"ticker": normalized, "status": "skipped", "issues": ["Instrument not verified."]},
             "workflow_status": "blocked",
             "memo_summary": (
                 f"Research blocked for {normalized}: {instrument_message}"

@@ -38,6 +38,7 @@ class Settings(BaseSettings):
     enable_watchlist: bool = False
     enable_risk_alerts: bool = False
     enable_macro_agent: bool = True
+    enable_company_profile_agent: bool = True
 
 
 
